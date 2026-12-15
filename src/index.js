@@ -140,6 +140,8 @@ export default class Splide {
     const list = track?.querySelector('.splide__list');
     if (!track || !list) throw new Error('[splide] A track/list element is missing.');
     this._save(this.root); this._save(track); this._save(list);
+    // Keep percentage-based slide widths relative to the track's content box.
+    if (!this.options.autoWidth) list.style.width = '100%';
     this.root.id ||= `splide${String(++serial).padStart(2, '0')}`;
     track.id ||= `${this.root.id}-track`;
     list.id ||= `${this.root.id}-list`;
@@ -173,10 +175,11 @@ export default class Splide {
     this._bind(this.root, 'focusout', () => { this._focused = false; this._autoplay(); });
     this._bind(document, 'visibilitychange', () => this._autoplay());
     this._bind(window, 'keydown', event => {
-      if (this.options.keyboard && !/INPUT|TEXTAREA|SELECT/.test(event.target.tagName) && (this.options.keyboard !== 'focused' || this.root.contains(document.activeElement))) {
-        if (event.key === 'ArrowLeft') this.go('<');
-        if (event.key === 'ArrowRight') this.go('>');
-      }
+      const { keyboard } = this.options;
+      if (!keyboard || event.defaultPrevented || event.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+      if (keyboard !== 'global' && document.activeElement?.closest('.splide') !== this.root) return;
+      if (event.key === 'ArrowLeft') this.go('<');
+      if (event.key === 'ArrowRight') this.go('>');
     });
     this._update();
     this.emit('mounted');
@@ -186,7 +189,7 @@ export default class Splide {
     this._autoplay();
     let observedWidth = track.clientWidth;
     this._observer = new ResizeObserver(() => {
-      if (this._mounted && !this._layoutBusy && observedWidth !== track.clientWidth) {
+      if (this._mounted && observedWidth !== track.clientWidth) {
         observedWidth = track.clientWidth; this._layout(); this._update();
       }
     });
@@ -245,32 +248,30 @@ export default class Splide {
       total += size + gap;
     }
     this._size = total - gap;
-    this._width = track.clientWidth;
+    this._contentWidth = track.clientWidth - this._padding;
   }
 
   _position(index) {
     if (!this.length) return 0;
     const item = this._slides.find(item => item.index === index) || this._slides.find(item => item.index === this.index);
     let [offset, width] = this._geometry.get(item.slide) || [0, 0];
-    if (this.options.focus === 'center') offset -= (this._width - this._padLeft - this._padRight - width) / 2;
+    if (this.options.focus === 'center') offset -= (this._contentWidth - width) / 2;
     else offset -= (Number(this.options.focus) || 0) * (width + this._gap);
     if (!this.is('loop') && this.options.trimSpace) {
-      offset = clamp(offset, Math.max(0, this._size - this._width + this._padLeft + this._padRight));
+      offset = clamp(offset, this._size - this._contentWidth);
     }
     return -offset;
   }
 
   _layout() {
-    this._layoutBusy = true;
     const { track, list } = this.Components.Elements;
     const options = this.options;
     if (!options.drag) this._cancelDrag?.();
     const padding = options.padding;
     track.style.paddingLeft = unit(typeof padding === 'object' ? padding.left : padding);
     track.style.paddingRight = unit(typeof padding === 'object' ? padding.right : padding);
-    const computed = getComputedStyle(track);
-    this._padLeft = parseFloat(computed.paddingLeft) || 0;
-    this._padRight = parseFloat(computed.paddingRight) || 0;
+    const { paddingLeft, paddingRight } = getComputedStyle(track);
+    this._padding = (parseFloat(paddingLeft) || 0) + (parseFloat(paddingRight) || 0);
     this._slides.forEach(({ slide }) => {
       slide.style.marginRight = unit(options.gap);
       if (!options.autoWidth) slide.style.width = `calc((100% + ${unit(options.gap)}) / ${options.perPage} - ${unit(options.gap)})`;
@@ -280,7 +281,6 @@ export default class Splide {
     this._index = clamp(this.index, this.is('loop') ? this.length - 1 : this._end());
     list.style.transition = '';
     list.style.transform = `translateX(${this._position(this.index)}px)`;
-    this._layoutBusy = false;
   }
 
   _adjacent(back) {
@@ -529,8 +529,8 @@ export default class Splide {
           const base = pointer.base === pointer.last && pointer.previous || pointer.base;
           const elapsed = event.timeStamp - base.time;
           const velocity = !pointer.exceeded && elapsed > 0 && event.timeStamp - pointer.last.time < 200 ? (pointer.last.x - base.x) / elapsed / this._scale() : 0;
-          const target = pointer.current + Math.sign(velocity) * Math.min(Math.abs(velocity) * this.options.flickPower, (track.clientWidth - this._padLeft - this._padRight) * this.options.flickMaxPages);
           this._measure();
+          const target = pointer.current + Math.sign(velocity) * Math.min(Math.abs(velocity) * this.options.flickPower, this._contentWidth * this.options.flickMaxPages);
           let nearest = old, distance = Infinity;
           for (const item of this._slides) {
             const delta = Math.abs(this._position(item.index) - target);

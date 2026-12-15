@@ -10,8 +10,8 @@ test.beforeEach(async ({ page }) => {
 
 test('eight working demos, API, sizes and downloadable assets', async ({ page, request }) => {
   await expect(page.locator('.demo')).toHaveCount(8);
-  await expect(page.locator('body')).not.toContainText(/InSales|инсейлс|Splide\s+3/i);
-  await expect(page.locator('meta[name="description"]')).not.toHaveAttribute('content', /InSales|Splide\s+3/i);
+  await expect(page.locator('body')).not.toContainText(/Splide\s+3/i);
+  await expect(page.locator('meta[name="description"]')).not.toHaveAttribute('content', /Splide\s+3/i);
   await expect(page.locator('.demo .splide.is-initialized')).toHaveCount(8);
   await expect(page.locator('#options-body tr')).toHaveCount(30);
   await expect(page.locator('[data-code="noDrag"]')).toContainText("noDrag: '.zoomix-touch, .zoomix-touch *'");

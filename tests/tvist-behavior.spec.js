@@ -290,6 +290,7 @@ test('destroy restores author slide styles, ARIA and descendant tab order', asyn
 test('destroy and remount do not multiply keyboard or arrow listeners', async ({ page }) => {
   await mount(page);
   await page.evaluate(() => { for (let i = 0; i < 5; i++) { slider.destroy(); slider.mount(); } });
+  await page.locator('#deck .splide__slide.is-active').focus();
   await page.keyboard.press('ArrowRight');
   expect(await page.evaluate(() => slider.index)).toBe(1);
   await page.locator('.splide__arrow--next').click();
