@@ -239,6 +239,22 @@ test('changing autoplay interval replaces its timer and starts a full new interv
   expect(await page.evaluate(() => slider.index)).toBe(3);
 });
 
+test('hover and focus leave autoplay on schedule when pausing is disabled', async ({ page }) => {
+  await freezeClock(page);
+  await mount(page, { autoplay: true, interval: 1000, pauseOnHover: false, pauseOnFocus: false });
+  await page.clock.runFor(999);
+  await page.evaluate(() => {
+    slider.root.dispatchEvent(new MouseEvent('mouseenter'));
+    slider.root.dispatchEvent(new MouseEvent('mouseleave'));
+    const link = slider.root.querySelector('.splide__slide a');
+    link.focus();
+    link.blur();
+  });
+  expect(await page.evaluate(() => slider.index)).toBe(0);
+  await page.clock.runFor(1);
+  expect(await page.evaluate(() => slider.index)).toBe(1);
+});
+
 test('focus pauses autoplay until focus leaves the slider', async ({ page }) => {
   await freezeClock(page);
   await mount(page, { autoplay: true, interval: 1000, pauseOnHover: false });

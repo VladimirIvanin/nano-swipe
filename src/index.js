@@ -169,10 +169,22 @@ export default class Splide {
       if (event.target.contains(this.root) || this.root.contains(event.target)) queueMicrotask(() => { if (this._mounted) syncForms(this._slides, this.Components.Elements.slides, event); });
     });
     this._drag();
-    this._bind(this.root, 'mouseenter', () => { this._hover = true; this._autoplay(); });
-    this._bind(this.root, 'mouseleave', () => { this._hover = false; this._autoplay(); });
-    this._bind(this.root, 'focusin', () => { this._focused = true; this._autoplay(); });
-    this._bind(this.root, 'focusout', () => { this._focused = false; this._autoplay(); });
+    this._bind(this.root, 'mouseenter', () => {
+      this._hover = true;
+      if (this.options.pauseOnHover) this._autoplay();
+    });
+    this._bind(this.root, 'mouseleave', () => {
+      this._hover = false;
+      if (this.options.pauseOnHover) this._autoplay();
+    });
+    this._bind(this.root, 'focusin', () => {
+      this._focused = true;
+      if (this.options.pauseOnFocus) this._autoplay();
+    });
+    this._bind(this.root, 'focusout', () => {
+      this._focused = false;
+      if (this.options.pauseOnFocus) this._autoplay();
+    });
     this._bind(document, 'visibilitychange', () => this._autoplay());
     this._bind(window, 'keydown', event => {
       const { keyboard } = this.options;
@@ -458,7 +470,8 @@ export default class Splide {
 
   _autoplay() {
     clearInterval(this._interval);
-    if (this._mounted && this.options.autoplay && !this._pointer?.active && !document.hidden && !(this._hover && this.options.pauseOnHover) && !(this._focused && this.options.pauseOnFocus)) {
+    if (this._mounted && !document.hidden && !this._pointer?.active && this.options.autoplay &&
+      !(this.options.pauseOnHover && this._hover) && !(this.options.pauseOnFocus && this._focused)) {
       this._interval = setInterval(() => this.go('>'), this.options.interval);
     }
   }
